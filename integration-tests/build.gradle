@@ -1,0 +1,48 @@
+dependencies {
+    testImplementation project(':platform-contracts')
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+}
+
+// Actual application services are fixture/inspection helpers only; delivery uses both executable JARs.
+dependencies {
+    testImplementation files(project(':store-app').sourceSets.main.output)
+    testImplementation files(project(':store-app').configurations.runtimeClasspath)
+    testImplementation files(project(':email-app').sourceSets.main.output)
+    testImplementation files(project(':email-app').configurations.runtimeClasspath)
+}
+tasks.named('compileTestJava') { dependsOn ':store-app:classes', ':email-app:classes' }
+tasks.named('test') { useJUnitPlatform { excludeTags 'delivery', 'full-system' } }
+tasks.register('deliveryTest', Test) {
+    group='verification'
+    description='Run isolated actual Store and Email JAR delivery/failure acceptance.'
+    dependsOn ':store-app:bootJar', ':email-app:bootJar'
+    testClassesDirs=sourceSets.test.output.classesDirs
+    classpath=sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'delivery' }
+    systemProperty 'delivery.store.jar', project(':store-app').layout.buildDirectory.file("libs/store-app-${project.version}.jar").get().asFile.absolutePath
+    systemProperty 'delivery.email.jar', project(':email-app').layout.buildDirectory.file("libs/email-app-${project.version}.jar").get().asFile.absolutePath
+    mustRunAfter ':store-app:postgresTest', ':store-app:rabbitTest', ':email-app:postgresTest', ':email-app:rabbitTest'
+}
+
+// Provider implementation classes are fixture/inspection helpers only; workflows use six executable JARs.
+['bank-app','warehouse-app','delivery-app'].each { name ->
+    dependencies {
+        testImplementation files(project(":${name}").sourceSets.main.output)
+        testImplementation files(project(":${name}").configurations.runtimeClasspath)
+    }
+    tasks.named('compileTestJava') { dependsOn ":${name}:classes" }
+}
+tasks.register('fullSystemTest', Test) {
+    group = 'verification'
+    description = 'Run guarded six-process business and S1/S2 acceptance against real PostgreSQL/RabbitMQ.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    maxHeapSize = '1536m'
+    useJUnitPlatform { includeTags 'full-system' }
+    ['store','bank','warehouse','delivery','email'].each { name ->
+        dependsOn ":${name}-app:bootJar"
+        systemProperty "full.jar.${name}", project(":${name}-app").layout.buildDirectory.file("libs/${name}-app-${project.version}.jar").get().asFile.absolutePath
+    }
+    mustRunAfter ':bank-app:postgresTest', ':warehouse-app:postgresTest'
+}

@@ -1,0 +1,91 @@
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-amqp'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+    implementation 'org.springframework.session:spring-session-jdbc'
+    testImplementation 'org.springframework.security:spring-security-test'
+}
+
+springBoot {
+    mainClass = 'edu.team.harbor.store.StoreApplication'
+}
+
+tasks.named('test') {
+    useJUnitPlatform { excludeTags 'postgres', 'rabbit' }
+}
+
+tasks.register('postgresTest', Test) {
+    description = 'Verify persistence against a dedicated PostgreSQL test database.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'postgres' }
+    shouldRunAfter tasks.named('test')
+}
+
+tasks.register('initializeStoreSchema', JavaExec) {
+    group = 'application'
+    description = 'Create the Store schema only after confirming an empty database.'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.bootstrap.StoreSchemaInitializer'
+}
+
+tasks.register('initializeSessionSchema', JavaExec) {
+    group = 'application'
+    description = 'Add JDBC Session tables without changing existing business data.'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.bootstrap.SessionSchemaInitializer'
+}
+
+tasks.register('migrateP03Schema', JavaExec) {
+    group = 'application'
+    description = 'Add P03 operation/message/notification tables without changing existing data.'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.bootstrap.P03SchemaInitializer'
+}
+
+tasks.register('rabbitTest', Test) {
+    description = 'Verify confirms, returns, retries and delivery limits against project RabbitMQ.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'rabbit' }
+    shouldRunAfter tasks.named('postgresTest')
+}
+
+tasks.register('migrateP04Schema', JavaExec) {
+    group = 'application'
+    description = 'Add normal order fulfilment tables while preserving existing data.'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.bootstrap.P04SchemaInitializer'
+}
+
+tasks.register('migrateP05Schema', JavaExec) {
+    group = 'application'
+    description = 'Add cancellation/refund/recovery tables while preserving existing data.'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.bootstrap.P05SchemaInitializer'
+}
+
+tasks.named('postgresTest') { dependsOn tasks.named('bootJar') }
+
+tasks.register('migrateP06Schema', JavaExec) {
+    group = 'application'
+    description = 'Add administrator action audit records without resetting data.'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.bootstrap.P06SchemaInitializer'
+}
+
+tasks.register('provisionStoreAdmin', JavaExec) {
+    group = 'application'
+    description = 'Explicitly provision a local administrator without changing existing accounts.'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.bootstrap.StoreAdminProvisioner'
+}

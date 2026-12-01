@@ -1,0 +1,5 @@
+package edu.team.harbor.contracts;
+
+public enum NotificationType {
+    PICKED_UP, IN_TRANSIT, DELIVERED, ORDER_CANCELLED, REFUND_PENDING, REFUND_SUCCEEDED, REFUND_REVIEW, REFUND_NOT_REQUIRED
+}

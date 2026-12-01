@@ -1,0 +1,24 @@
+// Shared application dependencies are configured in the root build.gradle.
+
+springBoot {
+    mainClass = 'edu.team.harbor.warehouse.WarehouseApplication'
+}
+
+tasks.register('initializeWarehouseSchema', JavaExec) {
+    group = 'application'
+    description = 'Create or verify one Warehouse schema and its explicit inventory seed.'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.warehousebootstrap.WarehouseSchemaInitializer'
+}
+
+dependencies { testRuntimeOnly 'com.h2database:h2' }
+tasks.named('test') { useJUnitPlatform { excludeTags 'postgres' } }
+tasks.register('postgresTest', Test) {
+    group = 'verification'
+    description = 'Run repeatable provider acceptance on its guarded PostgreSQL test database.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'postgres' }
+    shouldRunAfter tasks.named('test')
+}

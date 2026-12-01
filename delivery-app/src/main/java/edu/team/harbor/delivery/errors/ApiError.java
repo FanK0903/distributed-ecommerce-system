@@ -1,0 +1,6 @@
+package edu.team.harbor.delivery.errors;
+
+import java.time.Instant;
+
+public record ApiError(String errorCode, String message, Instant timestamp) {
+}

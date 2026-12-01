@@ -1,0 +1,51 @@
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-amqp'
+}
+
+springBoot { mainClass = 'edu.team.harbor.email.EmailApplication' }
+tasks.named('test') { useJUnitPlatform { excludeTags 'postgres', 'rabbit' } }
+tasks.register('postgresTest', Test) {
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'postgres' }
+    shouldRunAfter tasks.named('test')
+}
+tasks.register('rabbitTest', Test) {
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'rabbit' }
+    shouldRunAfter tasks.named('postgresTest')
+}
+tasks.register('initializeEmailSchema', JavaExec) {
+    group = 'application'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.emailbootstrap.EmailSchemaInitializer'
+}
+
+tasks.register('migrateEmailE02Schema',JavaExec) {
+    group='application'
+    dependsOn tasks.named('classes')
+    classpath=sourceSets.main.runtimeClasspath
+    mainClass='edu.team.harbor.emailbootstrap.EmailE02SchemaInitializer'
+}
+tasks.register('maintainEmail',JavaExec) {
+    group='application'
+    dependsOn tasks.named('classes')
+    classpath=sourceSets.main.runtimeClasspath
+    mainClass='edu.team.harbor.emailbootstrap.EmailMaintenance'
+}
+
+// Test-only access to the actual Store consumer; production Email has no Store dependency.
+dependencies {
+    testImplementation files(project(':store-app').sourceSets.main.output)
+    testImplementation files(project(':store-app').configurations.runtimeClasspath)
+}
+tasks.named('compileTestJava') { dependsOn ':store-app:classes' }
+tasks.named('rabbitTest') {
+    dependsOn tasks.named('bootJar')
+    mustRunAfter ':store-app:postgresTest', ':store-app:rabbitTest'
+    systemProperty 'email.test.jar', layout.buildDirectory.file("libs/email-app-${project.version}.jar").get().asFile.absolutePath
+}

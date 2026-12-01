@@ -1,0 +1,14 @@
+.tools/
+.local/
+.gradle/
+**/build/
+**/bin/
+*.log
+/COMP4348_COMP5348_Group_Project_2026_S2-1.pdf
+
+.idea/
+.DS_Store
+*.iml
+.env
+.env.*
+!.env.example

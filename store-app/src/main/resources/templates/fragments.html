@@ -1,0 +1,5 @@
+<!DOCTYPE html><html lang="en" xmlns:th="http://www.thymeleaf.org"><body>
+<header class="site-header" th:fragment="customer"><nav aria-label="Main navigation"><a class="brand" th:href="@{/products}"><span class="brand-mark" aria-hidden="true">H</span>Harbor <span class="brand-light">Store</span></a><div class="nav-links"><a th:href="@{/products}">Products</a><a th:href="@{/orders}">My orders</a></div><form th:action="@{/logout}" method="post"><button class="quiet">Log out</button></form></nav></header>
+<header class="site-header" th:fragment="admin"><nav aria-label="Administrator navigation"><a class="brand" th:href="@{/internal/diagnostics}"><span class="brand-mark" aria-hidden="true">H</span>Store operations</a><div class="nav-links"><a th:href="@{/internal/diagnostics}">Orders</a><a th:href="@{/internal/diagnostics/messages}">Messages</a><a th:href="@{/internal/diagnostics/actions}">Action log</a></div><form th:action="@{/logout}" method="post"><button class="quiet">Log out</button></form></nav></header>
+<footer th:fragment="footer"><span>Harbor Store</span><span>Orders, thoughtfully tracked.</span></footer>
+</body></html>

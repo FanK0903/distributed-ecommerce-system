@@ -1,0 +1,65 @@
+// Explicit opt-in defect-finding suites. Merely configuring these tasks starts no services.
+subprojects { candidate ->
+    tasks.withType(Test).configureEach {
+        if (!name.startsWith('challenge')) {
+            useJUnitPlatform { excludeTags 'challenge' }
+        }
+    }
+    tasks.register('challengeTest', Test) {
+        group = 'verification'
+        description = 'Run opt-in challenge contracts and in-memory component tests.'
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath
+        useJUnitPlatform {
+            includeTags 'challenge'
+            excludeTags 'postgres', 'rabbit', 'runtime', 'full-system'
+        }
+        maxParallelForks = 1
+    }
+    if (candidate.name in ['bank-app', 'warehouse-app', 'delivery-app']) {
+        tasks.register('challengePostgresTest', Test) {
+            group = 'verification'
+            description = 'Run challenge boundaries/concurrency against the existing guarded provider test database.'
+            testClassesDirs = sourceSets.test.output.classesDirs
+            classpath = sourceSets.test.runtimeClasspath
+            useJUnitPlatform { includeTags 'challenge & postgres' }
+            maxParallelForks = 1
+            shouldRunAfter tasks.named('challengeTest')
+        }
+    }
+}
+
+tasks.register('challengeTest') {
+    group = 'verification'
+    description = 'Run all opt-in non-middleware challenge tests.'
+    dependsOn subprojects.collect { "${it.path}:challengeTest" }
+}
+tasks.register('challengePostgresTest') {
+    group = 'verification'
+    description = 'Run guarded provider challenge suites (explicit test credentials required).'
+    dependsOn ':bank-app:challengePostgresTest', ':warehouse-app:challengePostgresTest', ':delivery-app:challengePostgresTest'
+}
+
+project(':integration-tests') {
+    tasks.register('challengeSystemTest', Test) {
+        group = 'verification'
+        description = 'Run default-budget actual six-instance challenge and fault-boundary tests.'
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath
+        maxHeapSize = '1536m'
+        maxParallelForks = 1
+        useJUnitPlatform { includeTags 'challenge & full-system' }
+        testLogging {
+            events 'started', 'passed', 'failed', 'skipped'
+        }
+        onOutput { descriptor, event ->
+            event.message.readLines().findAll { it.startsWith('FULL_TEST_PROGRESS ') }.each { logger.lifecycle(it) }
+        }
+        ['store', 'bank', 'warehouse', 'delivery', 'email'].each { service ->
+            dependsOn ":${service}-app:bootJar"
+            systemProperty "full.jar.${service}", project(":${service}-app").layout.buildDirectory
+                    .file("libs/${service}-app-${project.version}.jar").get().asFile.absolutePath
+        }
+        mustRunAfter ':bank-app:challengePostgresTest', ':warehouse-app:challengePostgresTest'
+    }
+}

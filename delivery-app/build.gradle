@@ -1,0 +1,46 @@
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-amqp'
+    testRuntimeOnly 'com.h2database:h2'
+}
+
+springBoot {
+    mainClass = 'edu.team.harbor.delivery.DeliveryApplication'
+}
+
+tasks.register('initializeDeliverySchema', JavaExec) {
+    group = 'application'
+    description = 'Create an empty Delivery schema and policy, or validate an existing complete schema.'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'edu.team.harbor.deliverybootstrap.DeliverySchemaInitializer'
+}
+
+tasks.named('test') {
+    useJUnitPlatform { excludeTags 'postgres', 'rabbit', 'runtime' }
+}
+
+tasks.register('postgresTest', Test) {
+    description = 'Run the guarded Delivery transaction and HTTP suite on real PostgreSQL.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'postgres' }
+    shouldRunAfter tasks.named('test')
+}
+
+tasks.register('rabbitTest', Test) {
+    description = 'Verify confirms, persistent delivery and mandatory returns on a dedicated real broker vhost.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'rabbit' }
+    shouldRunAfter tasks.named('test')
+}
+
+tasks.register('runtimeTest', Test) {
+    description = 'Exercise the actual Delivery JAR, PostgreSQL persistence and RabbitMQ publication across forced restarts.'
+    dependsOn tasks.named('bootJar')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'runtime' }
+    systemProperty 'delivery.jar', layout.buildDirectory.file("libs/delivery-app-${project.version}.jar").get().asFile.absolutePath
+    shouldRunAfter tasks.named('postgresTest'), tasks.named('rabbitTest')
+}
